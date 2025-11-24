@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card, CardContent } from './card';
 import {
-  FaClock
+  FaClock,
+  FaHeart
 } from 'react-icons/fa';
 import { ITrack } from '@/types';
 import { getImageUrl, cn } from '@/utils';
+import { likesService } from '@/utils/supabase';
 
 interface TrackCardProps {
   track: ITrack;
@@ -25,9 +27,60 @@ export const TrackCard: React.FC<TrackCardProps> = ({
 }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [likesCount, setLikesCount] = useState<number>(0);
+  const [isLiked, setIsLiked] = useState<boolean>(false);
 
   const { poster_path, original_title: title, name, artist, album, duration } = track;
   const displayTitle = title || name || 'Unknown Track';
+
+  // Fetch initial likes count on mount
+  useEffect(() => {
+    const fetchLikes = async () => {
+      try {
+        const count = await likesService.getLikesCount(track.id);
+        setLikesCount(count);
+        // Track starts with 0 likes, so isLiked starts as false
+        // User's like state is managed separately (session-based)
+        setIsLiked(false);
+      } catch (error) {
+        console.error('Error fetching likes:', error);
+        setLikesCount(0);
+        setIsLiked(false);
+      }
+    };
+
+    fetchLikes();
+  }, [track.id]);
+
+  // Handle like/unlike click
+  const handleLikeClick = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const previousLiked = isLiked;
+    const previousCount = likesCount;
+
+    // Optimistic update
+    setIsLiked(!previousLiked);
+    setLikesCount(!previousLiked ? previousCount + 1 : Math.max(previousCount - 1, 0));
+
+    try {
+      if (!previousLiked) {
+        const newCount = await likesService.incrementLikes(track.id, displayTitle, track);
+        setLikesCount(newCount);
+        setIsLiked(newCount > 0);
+      } else {
+        const newCount = await likesService.decrementLikes(track.id);
+        setLikesCount(newCount);
+        setIsLiked(newCount > 0);
+      }
+    } catch (error) {
+      console.error('Error toggling like:', error);
+      // Revert optimistic update on error
+      setIsLiked(previousLiked);
+      setLikesCount(previousCount);
+    }
+  };
 
   const formatDuration = (ms: number) => {
     if (!ms) return '';
@@ -86,6 +139,31 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             "absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent transition-opacity duration-300 rounded-lg",
             isHovered ? "opacity-100" : "opacity-0"
           )} />
+
+          {/* Heart button overlay */}
+          <button
+            onClick={handleLikeClick}
+            className={cn(
+              "absolute top-2 right-2 z-10 p-2 rounded-full transition-all duration-300",
+              "bg-black/40 backdrop-blur-sm hover:bg-black/60",
+              "flex items-center gap-1.5 group/heart",
+              isLiked ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+            )}
+            aria-label={isLiked ? "Unlike track" : "Like track"}
+          >
+            <FaHeart
+              className={cn(
+                "transition-all duration-300",
+                isLiked
+                  ? "text-red-500 fill-red-500 scale-110"
+                  : "text-white hover:text-red-400 hover:scale-110"
+              )}
+              size={16}
+            />
+            <span className="text-white text-xs font-semibold min-w-[16px]">
+              {likesCount}
+            </span>
+          </button>
         </div>
 
         {/* Track information */}

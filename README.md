@@ -2,7 +2,7 @@
   <br/>
   <br/>
   <img src="/src/assets/svg/nextsound.svg" alt="NextSound logo" width="80" height="auto" />
-  <h1>NextSound</h1>
+  <h1>NextSound Maya Project</h1>
   <br/>
 
   <p >
