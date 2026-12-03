@@ -1,0 +1,121 @@
+%% system-overview-v1.mmd
+%% NextSound React SPA talks to a local Express Spotify proxy, Spotify APIs, and Supabase track likes. Demo mode runs without credentials.
+%% House palette from charts/README.md: dark fill, vivid stroke. Arrow color is the origin layer.
+%% linkStyle index N is edge N in the order below.
+
+flowchart TB
+  subgraph BR["1 · Browser"]
+    USER["Visitor<br/>uses a web browser"]
+    SPA["React 18 SPA<br/>Vite and TypeScript<br/>Home and command palette"]
+  end
+
+  subgraph SVC["2 · Frontend state and services"]
+    MUSIC["MusicAPI hooks<br/>Home sections by year 2024 and 2025"]
+    PLAYER["Audio player hook<br/>plays track previews"]
+    LIKES["likesService<br/>like count per track"]
+    RTKQ["RTK Query<br/>spotifyApi caches responses"]
+    MCPSVC["MCPAudioService<br/>finds preview URLs"]
+    OFFLINE["Offline cache helpers<br/>fallback when offline or 5xx"]
+  end
+
+  subgraph PX["3 · Local proxy · Express port 3001"]
+    ROUTE["Route /api/spotify<br/>adds bearer token<br/>sets Cache-Control"]
+    TOKEN["Token cache<br/>client credentials<br/>refresh 5 min early"]
+  end
+
+  subgraph EXT["4 · External services"]
+    SPTOK["Spotify accounts<br/>token endpoint"]
+    SPAPI["Spotify Web API<br/>search · tracks · albums · artists"]
+    SUPA["Supabase<br/>track_likes table"]
+    GFONTS["Google Fonts<br/>CSS import in index.css"]
+  end
+
+  subgraph CFG["5 · Config and data modes"]
+    ENV["VITE env vars<br/>Spotify ids and proxy flags"]
+    DEMO["Demo mode data<br/>mockMusicData.ts"]
+    MSW["MSW mocks<br/>dev only with VITE_USE_MSW"]
+  end
+
+  subgraph RUN["6 · Run and build"]
+    DEV["npm run dev<br/>Vite on port 5173"]
+    DEVFULL["npm run dev:full<br/>proxy and Vite together"]
+    BUILD["npm run build<br/>tsc then vite build"]
+    PREVIEW["npm run preview<br/>serves the built app"]
+  end
+
+  subgraph LEGEND["Legend · node and arrow colors"]
+    direction LR
+    C_ORANGE["Orange · browser app"]
+    C_TEAL["Teal · frontend services"]
+    C_AMBER["Amber · local proxy"]
+    C_BLUE["Blue · external services"]
+    C_YELLOW["Yellow · config and modes"]
+    C_GRAY["Gray · run and build"]
+  end
+
+  USER --> SPA
+  SPA -->|loads music| MUSIC
+  SPA -->|plays track| PLAYER
+  SPA -->|like button| LIKES
+  MUSIC -->|search and track calls| RTKQ
+  MUSIC -->|no credentials| DEMO
+  RTKQ -->|proxy path| ROUTE
+  RTKQ -->|cache on success| OFFLINE
+  PLAYER -->|enhance with preview| MCPSVC
+  MCPSVC -->|proxy when flag set| ROUTE
+  LIKES -->|read and write counts| SUPA
+  ROUTE -->|get token| TOKEN
+  TOKEN -->|client credentials| SPTOK
+  ROUTE -->|bearer request| SPAPI
+  GFONTS -->|font CSS| SPA
+  ENV -->|read by frontend| SPA
+  ENV -->|read by proxy| ROUTE
+  MSW -.->|optional dev mocks| RTKQ
+  DEV -->|serves| SPA
+  DEVFULL -->|starts| ROUTE
+  DEVFULL -->|starts| SPA
+  BUILD -->|vite build| PREVIEW
+  PREVIEW -->|serves build| SPA
+
+  style USER fill:#7c2d12,stroke:#fb923c,color:#ffedd5,stroke-width:2px
+  style SPA fill:#7c2d12,stroke:#fb923c,color:#ffedd5,stroke-width:2px
+  style MUSIC fill:#134e4a,stroke:#2dd4bf,color:#ccfbf1,stroke-width:2px
+  style PLAYER fill:#134e4a,stroke:#2dd4bf,color:#ccfbf1,stroke-width:2px
+  style LIKES fill:#134e4a,stroke:#2dd4bf,color:#ccfbf1,stroke-width:2px
+  style RTKQ fill:#134e4a,stroke:#2dd4bf,color:#ccfbf1,stroke-width:2px
+  style MCPSVC fill:#134e4a,stroke:#2dd4bf,color:#ccfbf1,stroke-width:2px
+  style OFFLINE fill:#134e4a,stroke:#2dd4bf,color:#ccfbf1,stroke-width:2px
+  style ROUTE fill:#78350f,stroke:#fbbf24,color:#fef3c7,stroke-width:2px
+  style TOKEN fill:#78350f,stroke:#fbbf24,color:#fef3c7,stroke-width:2px
+  style SPTOK fill:#1e3a5f,stroke:#60a5fa,color:#e0f2fe,stroke-width:2px
+  style SPAPI fill:#1e3a5f,stroke:#60a5fa,color:#e0f2fe,stroke-width:2px
+  style SUPA fill:#1e3a5f,stroke:#60a5fa,color:#e0f2fe,stroke-width:2px
+  style GFONTS fill:#1e3a5f,stroke:#60a5fa,color:#e0f2fe,stroke-width:2px
+  style ENV fill:#713f12,stroke:#facc15,color:#fef9c3,stroke-width:2px
+  style DEMO fill:#713f12,stroke:#facc15,color:#fef9c3,stroke-width:2px
+  style MSW fill:#713f12,stroke:#facc15,color:#fef9c3,stroke-width:2px
+  style DEV fill:#374151,stroke:#9ca3af,color:#e5e7eb,stroke-width:2px
+  style DEVFULL fill:#374151,stroke:#9ca3af,color:#e5e7eb,stroke-width:2px
+  style BUILD fill:#374151,stroke:#9ca3af,color:#e5e7eb,stroke-width:2px
+  style PREVIEW fill:#374151,stroke:#9ca3af,color:#e5e7eb,stroke-width:2px
+  style C_ORANGE fill:#7c2d12,stroke:#fb923c,color:#ffedd5,stroke-width:2px
+  style C_TEAL fill:#134e4a,stroke:#2dd4bf,color:#ccfbf1,stroke-width:2px
+  style C_AMBER fill:#78350f,stroke:#fbbf24,color:#fef3c7,stroke-width:2px
+  style C_BLUE fill:#1e3a5f,stroke:#60a5fa,color:#e0f2fe,stroke-width:2px
+  style C_YELLOW fill:#713f12,stroke:#facc15,color:#fef9c3,stroke-width:2px
+  style C_GRAY fill:#374151,stroke:#9ca3af,color:#e5e7eb,stroke-width:2px
+
+  style BR fill:#431407,stroke:#fb923c,color:#ffedd5
+  style SVC fill:#042f2e,stroke:#2dd4bf,color:#ccfbf1
+  style PX fill:#451a03,stroke:#fbbf24,color:#fef3c7
+  style EXT fill:#0c1a2e,stroke:#60a5fa,color:#e0f2fe
+  style CFG fill:#422006,stroke:#facc15,color:#fef9c3
+  style RUN fill:#111827,stroke:#9ca3af,color:#e5e7eb
+  style LEGEND fill:#1f2937,stroke:#6b7280,color:#e5e7eb
+
+  linkStyle 0,1,2,3 stroke:#fb923c,stroke-width:2px
+  linkStyle 4,5,6,7,8,9,10 stroke:#2dd4bf,stroke-width:2px
+  linkStyle 11,12,13 stroke:#fbbf24,stroke-width:2px
+  linkStyle 14 stroke:#60a5fa,stroke-width:2px
+  linkStyle 15,16,17 stroke:#facc15,stroke-width:2px
+  linkStyle 18,19,20,21,22 stroke:#9ca3af,stroke-width:2px
